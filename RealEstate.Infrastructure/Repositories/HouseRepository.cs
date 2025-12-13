@@ -13,9 +13,13 @@ namespace RealEstate.Infrastructure.Repositories
         {
             _context = context;
         }
-        public async Task<House?> GetByIdAsync(int id)
+        public async Task<House> GetByIdAsync(int id)
         {
-            return await _context.Houses.FindAsync(id);
+            var house = await _context.Houses.FirstOrDefaultAsync(h => h.Id == id);
+            if (house != null)            
+                return house;            
+            else            
+                return null;            
         }
         public async Task<House> UpdateAsync(House house)
         {
