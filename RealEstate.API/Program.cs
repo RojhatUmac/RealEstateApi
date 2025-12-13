@@ -1,9 +1,14 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using RealEstate.Infrastructure.Context;
+using RealEstate.Application.Houses.Handlers;
 using RealEstate.Application.Services;
+using RealEstate.Domain.Entities;
+using RealEstate.Domain.Interfaces;
+using RealEstate.Infrastructure.Context;
+using RealEstate.Infrastructure.Repositories;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,16 +19,26 @@ builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnC
 // Controllers
 builder.Services.AddControllers();
 
+// Repository ve Handler'ları DI container'a ekle
+builder.Services.AddScoped<IHouseRepository, HouseRepository>();
+builder.Services.AddScoped<GetHouseByIdQueryHandler>();
+builder.Services.AddScoped<UpdateHouseCommandHandler>();
+builder.Services.AddScoped<DeleteHouseCommandHandler>();
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.AddScoped<AuthService>();
+
+
+
 // CORS ayarları
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", builder =>
     {
         builder
-            .AllowAnyOrigin()   // Her kaynaktan gelen isteğe izin verir
-            .AllowAnyMethod()   // GET, POST, PUT, DELETE vs. tüm HTTP metodlarına izin verir
-            .AllowAnyHeader();  // Tüm header bilgilerine izin verir (sadece sehat.com gelen kullan. ???CORS???)
-    });
+            .AllowAnyOrigin() // her domein istek atabilir  
+            .AllowAnyMethod() // her http metodlarına erişim izini verir
+            .AllowAnyHeader(); // her header bilgilerine erişim izni verir 
+    }); // CORS ayarları frontend de eklendikten sonra daha güvenilir bir hale getirecez! şu an işi kolaylaştırdığı için böyle
 });
 
 // Swagger + JWT Authorize
@@ -60,7 +75,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // JWT Authentication
 var keyString = builder.Configuration["Jwt:Key"];
-Console.WriteLine($"JWT Key: {keyString}"); // <-- DEBUG satırı
+Console.WriteLine($"JWT Key: {keyString}");
 
 var key = Encoding.UTF8.GetBytes(keyString);
 builder.Services.AddAuthentication(options =>

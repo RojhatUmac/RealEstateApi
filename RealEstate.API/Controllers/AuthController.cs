@@ -1,6 +1,9 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using RealEstate.Application.DTOs;
 using RealEstate.Application.Services;
+using Application.Common.Models;
+
 
 namespace RealEstate.API.Controllers
 {
@@ -15,23 +18,31 @@ namespace RealEstate.API.Controllers
             _authService = authService;
         }
 
-        // POST: api/auth/register
+        // REGISTER
         [HttpPost("register")]
         public async Task<IActionResult> Register(UserRegisterDto dto)
         {
             var user = await _authService.Register(dto);
-            return Ok(new { user.Id, user.UserName, user.Email });
+
+            if (user == null)
+                return BadRequest(ApiResponse<string>.FailResponse("User already exists."));
+
+            var data = new { user.Id, user.UserName, user.Email };
+            return Ok(ApiResponse<object>.SuccessResponse(data, "User registered successfully."));
         }
 
-        // POST: api/auth/login
+        // LOGIN
         [HttpPost("login")]
         public IActionResult Login(UserLoginDto dto)
         {
             var token = _authService.Login(dto);
-            if (token == null)
-                return Unauthorized("Kullanıcı adı veya şifre yanlış");
 
-            return Ok(new { Token = token });
+            if (token == null)
+                return Unauthorized(ApiResponse<string>.FailResponse("Wrong email or password."));
+
+                return Ok(ApiResponse<object>.SuccessResponse(
+                 new { Token = token },
+                 "User logged in successfully."));
         }
     }
 }

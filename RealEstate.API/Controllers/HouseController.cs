@@ -1,9 +1,13 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RealEstate.Application.DTOs;
-using RealEstate.Infrastructure.Context;
+using RealEstate.Application.Houses.Commands;
+using RealEstate.Application.Houses.Handlers;
+using RealEstate.Application.Houses.Queries;
 using RealEstate.Domain.Entities;
+using RealEstate.Infrastructure.Context;
 using System.Security.Claims;
+using Application.Common.Models;
 
 namespace RealEstate.API.Controllers
 {
@@ -24,7 +28,20 @@ namespace RealEstate.API.Controllers
         public IActionResult GetAll()
         {
             var houses = _context.Houses.ToList();
-            return Ok(houses);
+            return Ok(ApiResponse<object>.SuccessResponse(houses,"All advertisements brought"));
+        }
+
+        // GET: api/house/5
+        [HttpGet("{id}")]
+        public async Task<IActionResult> GetById(int id, [FromServices] GetHouseByIdQueryHandler handler)
+        {
+            var query = new GetHouseByIdQuery(id);
+            var house = await handler.Handle(query);
+
+            if (house == null)
+                return NotFound(ApiResponse<string>.FailResponse("Ad not found"));
+
+            return Ok(ApiResponse<object>.SuccessResponse(house,"announcement was made"));
         }
 
         // POST: api/house
@@ -34,7 +51,7 @@ namespace RealEstate.API.Controllers
             // JWT'den userId al (AuthService'de NameIdentifier olarak ekli)
             var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
             if (userIdClaim == null)
-                return Unauthorized("Token geçersiz veya userId bulunamadı.");
+                return Unauthorized(ApiResponse<string>.FailResponse("The token is invalid or the user ID is incorrect.."));
 
             int userId = int.Parse(userIdClaim.Value);
 
@@ -56,7 +73,30 @@ namespace RealEstate.API.Controllers
 
             _context.Houses.Add(house);
             await _context.SaveChangesAsync();
-            return Ok(house);
+            return Ok(ApiResponse<object>.SuccessResponse(house, "The ad was created successfully."));
+        }
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(int id, [FromBody] UpdateHouseCommand command, [FromServices] UpdateHouseCommandHandler handler)
+        {
+            command.Id = id;
+            var updatedHouse = await handler.Handle(command);
+
+            if (updatedHouse == null)
+                return NotFound(ApiResponse<string>.FailResponse("Ad not found"));
+
+            return Ok(ApiResponse<object>.SuccessResponse(updatedHouse, "Ad updated successfully"));
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id, [FromServices] DeleteHouseCommandHandler handler)
+        {
+            var command = new DeleteHouseCommand { Id = id };
+            var result = await handler.Handle(command);
+
+            if (!result)
+                return NotFound(ApiResponse<string>.FailResponse("There is no such ad"));
+
+            return Ok(ApiResponse<object>.SuccessResponse(null, "Ad successfully deleted"));
         }
     }
 }
